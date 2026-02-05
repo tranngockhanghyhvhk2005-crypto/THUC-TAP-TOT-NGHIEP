@@ -6,6 +6,8 @@ import { signAccessToken } from "../utils/jwt.js";
 export interface RegisterInput {
   email: string;
   password: string;
+  firstName?: string;
+  lastName?: string;
 }
 
 export interface LoginInput {
@@ -21,16 +23,26 @@ export const authService = {
   async register(input: RegisterInput) {
     const existing = await UserModel.findOne({ email: input.email }).lean();
     if (existing) {
-      return { message: "Email Ä‘Ă£ tá»“n táº¡i." };
+      return { message: "Email đã tồn tại." };
     }
 
     const hashed = await bcrypt.hash(input.password, 10);
-    const user = await UserModel.create({ email: input.email, password: hashed });
+    const user = await UserModel.create({
+      email: input.email,
+      password: hashed,
+      firstName: input.firstName || "",
+      lastName: input.lastName || ""
+    });
     const token = signAccessToken({ userId: String(user._id) });
 
     return {
       token,
-      user: { id: String(user._id), email: user.email }
+      user: {
+        id: String(user._id),
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName
+      }
     };
   },
 
@@ -48,14 +60,26 @@ export const authService = {
     const token = signAccessToken({ userId: String(user._id) });
     return {
       token,
-      user: { id: String(user._id), email: user.email }
+      user: {
+        id: String(user._id),
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName
+      }
     };
   },
 
   async me(input: MeInput) {
     const user = (await UserModel.findById(input.userId).lean()) as any;
-    if (!user) return { message: "KhĂ´ng tĂ¬m tháº¥y ngÆ°á»i dĂ¹ng." };
-    return { user: { id: String(user._id), email: user.email } };
+    if (!user) return { message: "Không tìm thấy người dùng." };
+    return {
+      user: {
+        id: String(user._id),
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName
+      }
+    };
   }
 };
 

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { ChatProvider } from '../hooks/useChat';
 import { Sidebar } from '../components/Sidebar/Sidebar';
 import { ChatWindow } from '../components/ChatWindow/ChatWindow';
 import styles from './ChatPage.module.css';
@@ -25,8 +26,10 @@ export const ChatPage = () => {
 
   return (
     <div className={styles.chatPage}>
-      <Sidebar />
-      <ChatWindow />
+      <ChatProvider>
+        <Sidebar />
+        <ChatWindow />
+      </ChatProvider>
     </div>
   );
 };

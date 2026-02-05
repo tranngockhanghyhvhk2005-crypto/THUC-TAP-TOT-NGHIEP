@@ -1,15 +1,24 @@
-import { useState, useEffect } from 'react';
+import { createContext, createElement, useContext, useEffect, useMemo, useState } from 'react';
+
 import { api } from '../services/api';
 import type { User, LoginCredentials, RegisterData } from '../utils/types';
 
-export const useAuth = () => {
+type AuthContextValue = {
+  user: User | null;
+  loading: boolean;
+  isAuthenticated: boolean;
+  login: (credentials: LoginCredentials) => Promise<User>;
+  register: (registerData: RegisterData) => Promise<User>;
+  logout: () => void;
+};
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+function useAuthState(): AuthContextValue {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    checkAuth();
-  }, []);
-
   const checkAuth = async () => {
     const token = localStorage.getItem('token');
     if (!token) {
@@ -18,14 +27,18 @@ export const useAuth = () => {
     }
 
     try {
-      const data = await api.get<User>('/auth/me');
-      setUser(data);
-    } catch (error) {
+        const data = await api.get<User | { user: User }>('/auth/me');
+        const nextUser = (data as any)?.user ? (data as any).user : (data as User);
+        setUser(nextUser);
+      } catch {
       localStorage.removeItem('token');
     } finally {
       setLoading(false);
     }
   };
+
+    checkAuth();
+  }, []);
 
   const login = async (credentials: LoginCredentials) => {
     const data = await api.post<{ user: User; token: string }>('/auth/login', credentials);
@@ -50,9 +63,24 @@ export const useAuth = () => {
   return {
     user,
     loading,
+    isAuthenticated: !!user,
     login,
     register,
-    logout,
-    isAuthenticated: !!user,
+    logout
   };
+}
+
+export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
+  const value = useAuthState();
+  const memoValue = useMemo(
+    () => value,
+    [value.user, value.loading]
+  );
+  return createElement(AuthContext.Provider, { value: memoValue }, children);
+};
+
+export const useAuth = () => {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth phải được dùng bên trong <AuthProvider>.');
+  return ctx;
 };

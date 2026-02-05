@@ -1,0 +1,745 @@
+
+BACKEND/
+├── src/
+│   ├── index.ts                    # Entry point, khởi tạo Express server
+│   │
+│   ├── agents/
+│   │   └── chatAgent.ts            # Agentic AI Pipeline - Core logic
+│   │
+│   ├── controllers/                # Request handlers (validate input → call service)
+│   │   ├── authController.ts       # Auth endpoints handlers
+│   │   ├── chatController.ts       # Chat query handler
+│   │   ├── fileController.ts       # File upload handler
+│   │   └── historyController.ts    # History CRUD handlers
+│   │
+│   ├── db/
+│   │   ├── mongo.ts                # MongoDB connection
+│   │   └── models/
+│   │       ├── User.ts             # User schema
+│   │       ├── ChatHistory.ts      # Chat session schema
+│   │       ├── UploadedFile.ts     # File metadata schema
+│   │       └── EmailOtp.ts         # OTP verification schema
+│   │
+│   ├── middlewares/
+│   │   ├── authMiddleware.ts       # JWT verification middleware
+│   │   ├── errorMiddleware.ts      # Global error handler
+│   │   └── notFoundMiddleware.ts   # 404 handler
+│   │
+│   ├── rag/                        # RAG (Retrieval-Augmented Generation)
+│   │   ├── loader.ts               # Load PDF/Text/Webpage
+│   │   ├── chunker.ts              # Split text into chunks (~500 tokens)
+│   │   ├── embedder.ts             # Generate embeddings (Gemini)
+│   │   └── retriever.ts            # Vector search + context retrieval
+│   │
+│   ├── routes/                     # Express routes
+│   │   ├── authRoutes.ts           # /auth/* endpoints
+│   │   ├── chatRoutes.ts           # /chat/* endpoints
+│   │   └── historyRoutes.ts        # /history/* endpoints
+│   │
+│   ├── services/                    # Business logic layer
+│   │   ├── aiService.ts            # Gemini API wrapper (generateText, embedText)
+│   │   ├── authService.ts          # Register/Login/Me logic
+│   │   ├── chatService.ts          # Chat query orchestration
+│   │   ├── fileService.ts          # File extraction (PDF/DOCX/XLSX/OCR)
+│   │   ├── historyService.ts       # History CRUD operations
+│   │   ├── otpService.ts           # OTP generation/verification
+│   │   ├── mailService.ts          # Email sending (OTP)
+│   │   └── googleAuthService.ts    # Google OAuth integration
+│   │
+│   ├── utils/
+│   │   ├── env.ts                  # Environment variables helper
+│   │   ├── jwt.ts                  # JWT sign/verify
+│   │   └── authUtils.ts            # Auth utilities
+│   │
+│   └── vector/                     # Vector Database adapters
+│       ├── vectorClient.ts         # Factory: get adapter (Chroma/Pinecone)
+│       ├── vectorTypes.ts          # TypeScript interfaces
+│       ├── chromaAdapter.ts        # ChromaDB v2 API adapter
+│       └── pineconeAdapter.ts      # Pinecone adapter (optional)
+
+FRONTEND/
+├── src/
+│   ├── main.tsx                    # React entry point
+│   ├── App.tsx                     # Root component + Router
+│   │
+│   ├── pages/
+│   │   ├── LoginPage.tsx           # Login/Register page
+│   │   └── ChatPage.tsx            # Main chat interface
+│   │
+│   ├── components/
+│   │   ├── ChatWindow/             # Main chat area
+│   │   │   ├── ChatWindow.tsx      # Message list + TTS integration
+│   │   │   └── ChatWindow.module.css
+│   │   │
+│   │   ├── ChatInput/              # Input area
+│   │   │   ├── ChatInput.tsx       # Text input + file upload + STT
+│   │   │   └── ChatInput.module.css
+│   │   │
+│   │   ├── MessageItem/            # Individual message
+│   │   │   ├── MessageItem.tsx     # Render message bubble
+│   │   │   └── MessageItem.module.css
+│   │   │
+│   │   ├── Sidebar/                # Chat history sidebar
+│   │   │   ├── Sidebar.tsx         # History list + actions
+│   │   │   ├── SidebarHeader.tsx   # New chat + search
+│   │   │   ├── SearchModal.tsx     # Search history modal
+│   │   │   ├── UserMenu.tsx        # User profile menu
+│   │   │   └── Sidebar.module.css
+│   │   │
+│   │   ├── Navbar/                 # Top navigation
+│   │   │   ├── Navbar.tsx          # Sidebar toggle + logout
+│   │   │   └── Navbar.module.css
+│   │   │
+│   │   ├── AssistantAvatar/        # AI avatar animation
+│   │   │   ├── AssistantAvatar.tsx # Animated avatar (lip-sync)
+│   │   │   └── AssistantAvatar.module.css
+│   │   │
+│   │   └── LoginForm/              # Auth forms
+│   │       ├── LoginForm.tsx       # Login/Register forms
+│   │       ├── GoogleAuthButton.tsx
+│   │       └── *.module.css
+│   │
+│   ├── hooks/                      # Custom React hooks
+│   │   ├── useAuth.ts              # Auth state management (Context)
+│   │   ├── useChat.ts              # Chat state management (Context)
+│   │   ├── useTextToSpeech.ts     # TTS hook (Web Speech API)
+│   │   └── useSpeechToText.ts     # STT hook (Web Speech API)
+│   │
+│   ├── services/
+│   │   └── api.ts                  # API client (fetch wrapper + JWT)
+│   │
+│   └── utils/
+│       └── types/
+│           └── index.ts            # TypeScript type definitions
+
+
+
+──────────────────────────────────────────────────────────────────────────────
+3.2. LUỒNG CHAT QUERY (Core Flow)
+──────────────────────────────────────────────────────────────────────────────
+
+Frontend (ChatInput.tsx):
+  1. User nhập message → click Send (hoặc Enter)
+  2. Nếu có file đính kèm → fileIds = [file1.id, file2.id, ...]
+  3. Gọi: useChat.sendMessage(content, fileIds)
+  
+Frontend (useChat.ts):
+  4. Tạo userMessage object → add vào messages state (optimistic update)
+  5. Set loading = true
+  6. Gọi: api.post('/chat/query', { message, historyId, fileIds })
+     - historyId: nếu đang chat trong session cũ → dùng ID đó
+     - historyId: null → tạo session mới
+  
+Backend (chatRoutes.ts → chatController.ts):
+  7. authMiddleware: verify JWT → extract userId
+  8. Validate input (Zod): { message, historyId?, fileIds?[] }
+  9. Gọi: chatService.query({ userId, message, historyId, fileIds })
+  
+Backend (chatService.ts):
+  10. Nếu có historyId:
+      - Tìm ChatHistory theo _id + userId
+      - Nếu tìm thấy → append user message vào messages[]
+      - Update updatedAt
+  11. Nếu không có historyId:
+      - Tạo ChatHistory mới với messages: [{ role: 'user', content }]
+      - Lưu vào MongoDB
+      - Set isNew = true
+  12. Nếu có fileIds:
+      - Query UploadedFile collection → lấy extractedText
+      - Combine thành fileContextText (format: "--- filename ---\ntext...")
+  13. Lấy messageHistory (last 5 messages) từ session hiện tại
+  14. Gọi: chatAgent.run({ userId, message, fileContextText, messageHistory, isFirstMessage })
+  
+Backend (agents/chatAgent.ts) - AGENTIC AI PIPELINE:
+  
+  BƯỚC 1: DETECT INTENT
+  ──────────────────────────────────────────────────────────────────────────
+  15. detectIntent(message, isFirstMessage):
+      - Extract URLs từ message → nếu có → return "url_content"
+      - Check greeting keywords → nếu match → return "greeting"
+      - detectEmotion(message) → nếu không neutral → return "emotion"
+      - Check YouTube/music keywords → return "youtube_music"
+      - Check "tài liệu/pdf/nguồn" → return "rag_question"
+      - Default → return "unknown"
+  
+  BƯỚC 2: DECIDE TOOL
+  ──────────────────────────────────────────────────────────────────────────
+  16. decideTool(intent):
+      - "url_content" → tool = "url"
+      - "youtube_music" → tool = "youtube"
+      - "rag_question" → tool = "rag"
+      - "unknown" → tool = "rag" (thử RAG nhẹ)
+      - Còn lại → tool = "none"
+  
+  BƯỚC 3: EXECUTE TOOL
+  ──────────────────────────────────────────────────────────────────────────
+  17a. Nếu tool = "url":
+      - Extract URLs từ message
+      - Với mỗi URL → loadWebpage(url) (cheerio scraping)
+      - Lưu content vào urlContent
+      - Tạo sources[] với title, url, snippet
+      - Vẫn thử RAG retrieve (optional)
+  
+  17b. Nếu tool = "youtube":
+      - Extract search query từ message
+      - Generate YouTube search URL: https://www.youtube.com/results?search_query=...
+      - Tạo source với link YouTube
+  
+  17c. Nếu tool = "rag":
+      - Gọi: ragRetrieve({ query: message, topK: 5 })
+  
+  RAG RETRIEVE FLOW (rag/retriever.ts):
+  ──────────────────────────────────────────────────────────────────────────
+  18. ragRetrieve():
+      - embed(query) → gọi aiService.embedText() → Gemini embedding API
+      - getVectorAdapter() → ChromaAdapter (default)
+      - vector.search(queryEmbedding, k=5)
+        → ChromaDB POST /api/v2/.../collections/{id}/query
+        → Return top-k documents với scores
+      - Filter theo threshold (score >= 0.2)
+      - Format contextText: "[#1] title\nchunk1\n\n[#2] title\nchunk2..."
+      - Return { contextText, sources[] }
+  
+  BƯỚC 4: GENERATE ANSWER
+  ──────────────────────────────────────────────────────────────────────────
+  19. Build system prompt:
+      - Base: "Bạn là ChatSF — trợ lý AI tiếng Việt..."
+      - Nếu greeting + isFirstMessage → thêm: "Hãy chào lại và hỏi cảm xúc..."
+      - Nếu emotion detected → thêm: "Người dùng đang buồn/vui/giận... Hãy cảm thông..."
+      - Nếu YouTube request → thêm: "Cung cấp link tìm kiếm YouTube..."
+  
+  20. Build user prompt:
+      - "Câu hỏi của người dùng:\n{message}"
+      - Nếu có emotion → thêm: "Cảm xúc được phát hiện: {emotion}"
+      - Nếu có messageHistory → thêm: "Lịch sử trò chuyện:\n..."
+      - Nếu có fileContextText → thêm: "Nội dung tệp đính kèm:\n..."
+      - Nếu có urlContent → thêm: "Nội dung từ URL:\n..."
+      - Nếu có contextText (RAG) → thêm: "Ngữ cảnh tham khảo:\n..."
+  
+  21. Gọi: aiService.generateText([system, user], { temperature: 0.35, maxOutputTokens: 1200 })
+  
+  AI SERVICE FLOW (services/aiService.ts):
+  ──────────────────────────────────────────────────────────────────────────
+  22. aiService.generateText():
+      - Model: gemini-2.5-flash-lite (default)
+      - API: POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent
+      - Body:
+        {
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: "user", parts: [{ text: user }] }],
+          generationConfig: { temperature: 0.35, maxOutputTokens: 1200 }
+        }
+      - Parse response → extract text từ candidates[0].content.parts[].text
+      - Return { text }
+  
+  23. Nếu tool = "youtube" → đảm bảo link YouTube có trong answer
+  24. Return { title, answer, sources[] }
+  
+Backend (chatService.ts) - CONTINUE:
+  25. Nếu isNew hoặc !existingTitle → set title = agentOut.title
+  26. Update ChatHistory:
+      - Append assistant message vào messages[]
+      - Update title (nếu mới)
+      - Update updatedAt
+  27. Return { sessionId, answer, sources, isNew }
+  
+Backend (chatController.ts):
+  28. Return JSON: { response: answer, historyId: sessionId }
+  
+Frontend (useChat.ts):
+  29. Nhận response → tạo aiMessage object
+  30. Add vào messages state
+  31. Typewriter effect (simulate streaming):
+      - Interval 10ms → slice text từ 0 đến i (i += 2 mỗi lần)
+      - Update aiMessage.content trong state
+      - Khi i >= full.length → clear interval
+  32. Nếu historyId mới → setSelectedHistoryId(historyId)
+  33. loadHistory() → refresh sidebar
+  34. Set loading = false
+  
+Frontend (ChatWindow.tsx):
+  35. useEffect trigger TTS:
+      - Nếu !loading && last message là assistant
+      - Debounce 600ms → gọi useTextToSpeech.speak(content)
+  
+Frontend (useTextToSpeech.ts):
+  36. Normalize text (remove markdown, URLs, code blocks)
+  37. Chunk text theo câu (max 220 chars/chunk)
+  38. Select Vietnamese voice (vi-VN) từ speechSynthesis.getVoices()
+  39. Với mỗi chunk:
+      - Tạo SpeechSynthesisUtterance
+      - Set voice, rate=0.98, pitch=1.0
+      - onend → speak chunk tiếp theo
+  40. Set isSpeaking = true → trigger avatar animation
+
+──────────────────────────────────────────────────────────────────────────────
+3.3. LUỒNG UPLOAD FILE & VECTOR INGEST
+──────────────────────────────────────────────────────────────────────────────
+
+Frontend (ChatInput.tsx):
+  1. User click attach button → file input dialog
+  2. User chọn file(s) → onChange handler
+  3. Với mỗi file:
+      - Tạo preview URL (nếu image) → hiển thị thumbnail
+      - Lưu vào state: files[]
+  4. User click Send → gọi: api.postForm('/chat/upload', FormData)
+     - FormData.append('files', file1)
+     - FormData.append('files', file2)
+     ...
+  
+Backend (chatRoutes.ts):
+  5. multer middleware: parse multipart/form-data → files[]
+  6. authMiddleware: verify JWT
+  7. Gọi: uploadFilesController(req, res)
+  
+Backend (fileController.ts):
+  8. Extract files từ req.files
+  9. Với mỗi file:
+      a. Gọi: fileService.extractText({ buffer, originalName, mimeType })
+  
+  FILE EXTRACTION FLOW (fileService.ts):
+  ──────────────────────────────────────────────────────────────────────────
+  10. fileService.extractText():
+      - Check mimeType:
+        * image/* → Nếu ENABLE_OCR=true:
+            - runOcr(buffer) → tesseract.js → extract text từ ảnh
+            - Return { extractedText, kind: "image" }
+          Nếu không → return { extractedText: "", kind: "image" }
+        
+        * application/pdf → pdf-parse → extract text
+          Return { extractedText, kind: "doc" }
+        
+        * docx → mammoth.extractRawText → extract text
+          Return { extractedText, kind: "doc" }
+        
+        * xlsx/xls → XLSX.read → extract headers + sample rows
+          Return { extractedText: "Sheet: name\nHeaders: ...\nSample: ...", kind: "sheet" }
+        
+        * csv → Buffer.toString('utf8')
+          Return { extractedText, kind: "sheet" }
+        
+        * txt/md/json/xml → Buffer.toString('utf8')
+          Return { extractedText, kind: "text" }
+        
+        * Default → Buffer.toString('utf8')
+          Return { extractedText, kind: "file" }
+  
+  11. Tạo UploadedFile document trong MongoDB:
+      {
+        userId,
+        originalName,
+        mimeType,
+        size,
+        extractedText
+      }
+  
+  12. Nếu extractedText.trim() có nội dung:
+      a. Chunk text:
+         - chunkText({ id, title, text, sourceUri }, { chunkSizeTokens: 500 })
+         - Recursive split: paragraphs → sentences → tokens
+         - Return ChunkedDoc[]
+      
+      b. Generate embeddings:
+         - Với mỗi chunk → embed(chunk.text)
+         - Gọi: aiService.embedText(text)
+           → POST Gemini embedding API
+           → Return vector (768 dimensions)
+      
+      c. Ingest vào Vector DB:
+         - getVectorAdapter() → ChromaAdapter
+         - adapter.addDocuments([{ id, text, metadata, embedding }, ...])
+         - ChromaDB: POST /api/v2/.../collections/{id}/add
+         - Metadata: { userId, fileId, title, sourceUri, chunkIndex }
+  
+  13. Return { id, name, mimeType, kind, hasText }
+  
+Backend (fileController.ts):
+  14. Return JSON: { files: [{ id, name, mimeType, kind, hasText }, ...] }
+  
+Frontend (ChatInput.tsx):
+  15. Nhận response → lưu fileIds vào state
+  16. Khi user send message → gửi kèm fileIds
+
+──────────────────────────────────────────────────────────────────────────────
+3.4. LUỒNG QUẢN LÝ LỊCH SỬ CHAT
+──────────────────────────────────────────────────────────────────────────────
+
+A. LOAD HISTORY LIST:
+
+Frontend (useChat.ts):
+  1. useEffect on mount → loadHistory()
+  2. Gọi: api.get('/history/list')
+  
+Backend (historyService.list):
+  3. Query ChatHistory: find({ userId })
+  4. Sort: { pinned: -1, updatedAt: -1, createdAt: -1 }
+  5. Limit: 50
+  6. Map → normalize: { id, userId, createdAt, updatedAt, messages, title, pinned }
+  7. Return array
+  
+Frontend:
+  8. Normalize pinned (ensure boolean)
+  9. Set history state
+  10. Sidebar render → group theo updatedAt (Hôm nay/Hôm qua/X ngày trước)
+
+B. LOAD HISTORY SESSION:
+
+Frontend (Sidebar.tsx):
+  1. User click vào một đoạn chat trong sidebar
+  2. Gọi: useChat.loadHistorySession(historyId)
+  
+Frontend (useChat.ts):
+  3. Gọi: api.get(`/history/${historyId}`)
+  
+Backend (historyService.getById):
+  4. Find ChatHistory: findOne({ _id: historyId, userId })
+  5. Return { id, userId, createdAt, updatedAt, messages, title, pinned }
+  
+Frontend:
+  6. Set messages = data.messages
+  7. Set selectedHistoryId = historyId
+
+C. RENAME HISTORY:
+
+Frontend (Sidebar.tsx):
+  1. User click "Đổi tên" → set editingId, editingValue
+  2. User edit inline → onKeyDown Enter
+  3. Gọi: useChat.renameHistory(id, newTitle)
+  
+Frontend (useChat.ts):
+  4. Gọi: api.patch(`/history/${id}`, { title })
+  
+Backend (historyService.update):
+  5. Update ChatHistory: findOneAndUpdate({ _id, userId }, { $set: { title } })
+  6. Return updated document
+  
+Frontend:
+  7. loadHistory() → refresh sidebar
+
+D. PIN/UNPIN HISTORY:
+
+Frontend (Sidebar.tsx):
+  1. User click "Ghim" hoặc "Bỏ ghim"
+  2. Optimistic update: setHistory(prev => prev.map(...))
+  3. Gọi: useChat.togglePinHistory(id, !pinned)
+  
+Frontend (useChat.ts):
+  4. Gọi: api.patch(`/history/${id}`, { pinned })
+  
+Backend (historyService.update):
+  5. Update ChatHistory: findOneAndUpdate({ _id, userId }, { $set: { pinned } })
+  
+Frontend:
+  6. loadHistory() → refresh sidebar (pinned items lên đầu)
+
+E. DELETE HISTORY:
+
+Frontend (Sidebar.tsx):
+  1. User click "Xóa" → show confirmation modal
+  2. User confirm → gọi: useChat.deleteHistory(id)
+  
+Frontend (useChat.ts):
+  3. Gọi: api.delete(`/history/${id}`)
+  
+Backend (historyService.deleteOne):
+  4. Delete ChatHistory: deleteOne({ _id, userId })
+  
+Frontend:
+  5. loadHistory() → refresh sidebar
+  6. Nếu đang xem session đó → clear messages, selectedHistoryId = null
+
+──────────────────────────────────────────────────────────────────────────────
+3.5. LUỒNG SPEECH-TO-TEXT (STT)
+──────────────────────────────────────────────────────────────────────────────
+
+Frontend (ChatInput.tsx):
+  1. User click microphone icon
+  2. Gọi: useSpeechToText.startListening()
+  
+Frontend (useSpeechToText.ts):
+  3. Check browser support: 'webkitSpeechRecognition' || 'SpeechRecognition'
+  4. Tạo SpeechRecognition instance
+  5. Config:
+      - lang: 'vi-VN'
+      - continuous: true
+      - interimResults: true
+  6. onresult → update transcript + interimTranscript
+  7. onend → finalizeTranscript() → auto-send message
+  8. Start recognition
+  
+Frontend (ChatInput.tsx):
+  9. Hiển thị "Đang nghe..." badge với shimmer effect
+  10. Disable input field
+  11. Mic icon → IoClose (cancel)
+  12. Show FiCheck icon (send early)
+  
+  13. User click cancel → stopListening() → reset
+  14. User click send early → finalizeTranscript() → send message
+  15. Auto-send khi recognition ends
+
+──────────────────────────────────────────────────────────────────────────────
+3.6. LUỒNG TEXT-TO-SPEECH (TTS) & AVATAR ANIMATION
+──────────────────────────────────────────────────────────────────────────────
+
+Frontend (ChatWindow.tsx):
+  1. useEffect watch: [loading, messages]
+  2. Nếu !loading && last message là assistant:
+      - Debounce 600ms → gọi: useTextToSpeech.speak(content)
+  
+Frontend (useTextToSpeech.ts):
+  3. Check browser support: 'speechSynthesis' in window
+  4. Load voices: speechSynthesis.getVoices()
+  5. Pick Vietnamese voice:
+      - Filter voices: lang.startsWith('vi')
+      - Prefer: Google/Microsoft/Natural/Neural voices
+      - Fallback: first vi voice
+  6. Normalize text:
+      - Remove code blocks (```...```)
+      - Remove inline code (`...`)
+      - Remove markdown links [text](url) → text
+      - Remove bare URLs
+      - Collapse whitespace
+  7. Chunk text:
+      - Split by sentence boundaries (.!?)
+      - Max 220 chars/chunk
+  8. Speak chunks sequentially:
+      - Với mỗi chunk:
+        * Tạo SpeechSynthesisUtterance(chunk)
+        * Set voice, lang='vi-VN', rate=0.98, pitch=1.0
+        * onend → speak chunk tiếp theo
+        * onerror → stop
+      - Set isSpeaking = true
+  
+Frontend (AssistantAvatar.tsx):
+  9. Nhận prop: speaking = isSpeaking || loading
+  10. Render avatar với mouth animation:
+      - Nếu speaking → add class 'mouthSpeaking'
+      - CSS animation: talk (scaleY 0.4 → 1 → 0.35, opacity 0.6 → 1 → 0.6)
+  11. Avatar nằm trong messageList (không absolute) → scroll theo chat
+
+──────────────────────────────────────────────────────────────────────────────
+3.7. LUỒNG VECTOR DATABASE (ChromaDB)
+──────────────────────────────────────────────────────────────────────────────
+
+INITIALIZATION (chromaAdapter.ts):
+  1. Constructor: Read env vars
+      - CHROMA_URL (default: http://localhost:8000)
+      - CHROMA_TENANT (default: default_tenant)
+      - CHROMA_DATABASE (default: default_database)
+      - CHROMA_COLLECTION (default: chatsf_docs)
+  
+  2. init():
+      - Probe heartbeat: GET /api/v2/heartbeat
+      - Nếu fail → try /api/v2/healthcheck, /api/v1/heartbeat
+  
+  3. ensureCollectionId():
+      a. Try list collections:
+         - GET /api/v2/tenants/{tenant}/databases/{database}/collections
+         - Parse response → tìm collection có name = CHROMA_COLLECTION
+         - Extract id → set this.collectionId
+      
+      b. Nếu không tìm thấy → create collection:
+         - POST /api/v2/tenants/{tenant}/databases/{database}/collections
+         - Body: { name, metadata: { project: "chatsf" } }
+         - Parse response → extract id
+         - Set this.collectionId
+  
+ADD DOCUMENTS (chromaAdapter.addDocuments):
+  4. ensureCollectionId() → đảm bảo có collectionId
+  5. Build body:
+     {
+       ids: [doc1.id, doc2.id, ...],
+       embeddings: [[0.1, 0.2, ...], ...],
+       documents: [doc1.text, doc2.text, ...],
+       metadatas: [{ userId, fileId, title, ... }, ...]
+     }
+  6. POST /api/v2/tenants/{tenant}/databases/{database}/collections/{collectionId}/add
+  7. Nếu fail → throw error (không fallback v1)
+
+SEARCH (chromaAdapter.search):
+  8. ensureCollectionId()
+  9. Build body:
+     {
+       query_embeddings: [[0.1, 0.2, ...]],
+       n_results: k
+     }
+  10. POST /api/v2/tenants/{tenant}/databases/{database}/collections/{collectionId}/query
+  11. Parse response:
+      - ids[0] = [id1, id2, ...]
+      - documents[0] = [text1, text2, ...]
+      - metadatas[0] = [meta1, meta2, ...]
+      - distances[0] = [dist1, dist2, ...]
+  12. Map → VectorSearchResult[]:
+      - score = 1 / (1 + distance)
+      - text, metadata từ arrays
+
+CLEAR (chromaAdapter.clear):
+  13. POST /api/v2/.../collections/{collectionId}/delete
+     Body: { where: {} }
+
+================================================================================
+4. TƯƠNG TÁC GIỮA CÁC THÀNH PHẦN
+================================================================================
+
+4.1. FRONTEND ↔ BACKEND COMMUNICATION:
+
+  - Protocol: HTTP/REST API
+  - Authentication: JWT Bearer Token (Authorization header)
+  - Format: JSON (Content-Type: application/json)
+  - Error Handling: Backend trả { message: "..." } → Frontend throw Error(message)
+  - Base URL: VITE_API_BASE_URL (default: http://localhost:8080)
+
+4.2. BACKEND ↔ MONGODB:
+
+  - Connection: mongoose.connect(MONGODB_URI)
+  - Models: Mongoose schemas với timestamps (createdAt, updatedAt)
+  - Queries: Mongoose methods (find, findOne, create, updateOne, deleteOne)
+  - Indexes: userId (ChatHistory, UploadedFile), email (User), pinned (ChatHistory)
+
+4.3. BACKEND ↔ GEMINI API:
+
+  - Base URL: https://generativelanguage.googleapis.com/v1beta
+  - Authentication: API Key (query param: ?key=...)
+  - Endpoints:
+    * Generate: POST /models/{model}:generateContent
+    * Embed: POST /models/text-embedding-004:embedContent
+  - Rate Limiting: Gemini tự quản lý (backend không handle)
+
+4.4. BACKEND ↔ CHROMADB:
+
+  - Protocol: HTTP REST API
+  - Base URL: CHROMA_URL (default: http://localhost:8000)
+  - API Version: v2 (tenant/database routing)
+  - Collection Management: Tìm/lấy UUID → dùng UUID cho add/query/delete
+  - Error Handling: Try-catch → log error → fallback empty results
+
+4.5. FRONTEND ↔ BROWSER APIs:
+
+  - Web Speech API:
+    * SpeechRecognition: STT (vi-VN)
+    * SpeechSynthesis: TTS (vi-VN voice)
+  - localStorage: Lưu JWT token
+  - File API: FileReader để preview images
+
+================================================================================
+5. ERROR HANDLING & FALLBACKS
+================================================================================
+
+5.1. AUTHENTICATION ERRORS:
+
+  - Invalid token → 401 Unauthorized → Frontend redirect /login
+  - Expired token → 401 → Frontend clear token → redirect /login
+  - Missing token → 401 → Frontend show error
+
+5.2. CHAT ERRORS:
+
+  - Gemini API error → chatAgent catch → return fallback message
+  - ChromaDB unreachable → ragRetrieve catch → return empty context
+  - File extraction error → log → continue với empty text
+  - Vector ingest error → log → không block upload
+
+5.3. FRONTEND ERRORS:
+
+  - Network error → catch → show error message
+  - AbortError (cancel request) → ignore
+  - TTS/STT unsupported → gracefully degrade (không crash)
+
+================================================================================
+6. PERFORMANCE OPTIMIZATIONS
+================================================================================
+
+6.1. FRONTEND:
+
+  - React Context memoization (useMemo) → tránh re-render không cần thiết
+  - Optimistic updates (pin/unpin) → instant UI feedback
+  - Debounce TTS (600ms) → đợi typewriter xong mới đọc
+  - Typewriter effect (10ms interval) → smooth streaming simulation
+  - AbortController → cancel in-flight requests khi unmount
+
+6.2. BACKEND:
+
+  - MongoDB indexes → fast queries (userId, pinned)
+  - Chunking (~500 tokens) → manageable embedding sizes
+  - Parallel embeddings (Promise.all) → faster vector ingest
+  - Error boundaries → không crash toàn hệ thống
+
+6.3. VECTOR DB:
+
+  - Collection ID caching → không query list mỗi lần
+  - Batch add documents → một request nhiều docs
+  - Score threshold filtering → chỉ lấy relevant results
+
+================================================================================
+7. SECURITY CONSIDERATIONS
+================================================================================
+
+7.1. AUTHENTICATION:
+
+  - Passwords: bcrypt hash (rounds=10)
+  - JWT: Signed với secret key, expires sau 7 ngày
+  - OTP: Expires sau 10 phút, one-time use
+
+7.2. AUTHORIZATION:
+
+  - Middleware: authMiddleware verify JWT trên mọi protected route
+  - User isolation: Queries filter theo userId
+  - File access: Chỉ owner mới xem được file của mình
+
+7.3. INPUT VALIDATION:
+
+  - Zod schemas → validate request body
+  - File size limits: 15MB (multer)
+  - File type checking: mimeType validation
+
+7.4. API SECURITY:
+
+  - CORS: Enabled (development)
+  - Rate limiting: Không có (có thể thêm)
+  - XSS: React escape HTML tự động
+  - SQL Injection: Không áp dụng (dùng MongoDB)
+
+================================================================================
+8. DEPLOYMENT & ENVIRONMENT VARIABLES
+================================================================================
+
+BACKEND (.env):
+  - PORT=8080
+  - MONGODB_URI=mongodb://...
+  - GEMINI_API_KEY=...
+  - GEMINI_MODEL=gemini-2.5-flash-lite
+  - JWT_SECRET=...
+  - JWT_EXPIRES_IN=7d
+  - CHROMA_URL=http://localhost:8000
+  - CHROMA_TENANT=default_tenant
+  - CHROMA_DATABASE=default_database
+  - CHROMA_COLLECTION=chatsf_docs
+  - RAG_TOP_K=5
+  - RAG_SCORE_THRESHOLD=0.2
+  - CHUNK_SIZE_TOKENS=500
+  - ENABLE_OCR=true
+
+FRONTEND (.env):
+  - VITE_API_BASE_URL=http://localhost:8080
+
+================================================================================
+KẾT LUẬN
+================================================================================
+
+ChatSF là một hệ thống chatbot AI full-stack với kiến trúc modular, tách biệt
+rõ ràng giữa Frontend và Backend. Hệ thống sử dụng Agentic AI pipeline để tự
+động phát hiện intent và chọn tool phù hợp (RAG, YouTube, URL content), kết
+hợp với Vector Database (ChromaDB) để truy xuất ngữ cảnh thông minh.
+
+Luồng hoạt động chính:
+1. User gửi message → Frontend gọi API
+2. Backend detect intent → decide tool → execute tool
+3. RAG retrieve từ Vector DB → generate answer với Gemini
+4. Return answer → Frontend hiển thị với typewriter effect
+5. TTS đọc answer → Avatar animation lip-sync
+
+Hệ thống được thiết kế với error handling tốt, fallback mechanisms, và
+performance optimizations để đảm bảo trải nghiệm người dùng mượt mà.
+
+================================================================================
+END OF DOCUMENT
+================================================================================

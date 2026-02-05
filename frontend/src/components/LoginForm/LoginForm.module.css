@@ -198,6 +198,12 @@
   margin-top: 12px;
 }
 
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
 .inputGroup {
   display: flex;
   flex-direction: column;

@@ -7,6 +7,89 @@
   z-index: 10;
 }
 
+.attachments {
+  display: flex;
+  gap: 10px;
+  padding: 0 0 10px;
+  overflow-x: auto;
+}
+
+.attachments::-webkit-scrollbar {
+  height: 0;
+}
+
+.fileCard {
+  min-width: 260px;
+  max-width: 320px;
+  height: 64px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  position: relative;
+}
+
+.thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.fileIcon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(234, 241, 255, 0.95);
+}
+
+.fileMeta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fileName {
+  color: #eaf1ff;
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fileType {
+  color: rgba(170, 185, 215, 0.85);
+  font-size: 12px;
+}
+
+.fileRemove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #eaf1ff;
+  display: grid;
+  place-items: center;
+}
+
+.fileRemove:hover {
+  background: rgba(0, 0, 0, 0.35);
+}
+
 .inputWrapper {
   position: relative;
   display: flex;
@@ -97,6 +180,44 @@
   cursor: not-allowed;
 }
 
+.textareaListening {
+  opacity: 0.9;
+  border-color: rgba(108, 99, 255, 0.55);
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.05) 0%,
+    rgba(108, 99, 255, 0.12) 35%,
+    rgba(255, 255, 255, 0.05) 70%
+  );
+  background-size: 220% 100%;
+  animation: inputShimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes inputShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+.listeningBadge {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 12px;
+  color: rgba(234, 241, 255, 0.9);
+  background: rgba(108, 99, 255, 0.16);
+  border: 1px solid rgba(108, 99, 255, 0.35);
+  padding: 6px 10px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 1;
+  white-space: nowrap;
+}
+
 .textarea::placeholder {
   color: var(--color-body);
 }
@@ -124,18 +245,49 @@
   cursor: not-allowed;
 }
 
-.filePill {
-  max-width: 180px;
+.micButton {
+  width: 44px;
   height: 44px;
-  display: flex;
-  align-items: center;
-  padding: 0 12px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   color: rgba(234, 241, 255, 0.9);
-  font-size: 13px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.micButton:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.micButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.micActive {
+  border-color: rgba(108, 99, 255, 0.8);
+  box-shadow: 0 0 0 3px rgba(108, 99, 255, 0.18);
+  background: rgba(108, 99, 255, 0.14);
+}
+
+.micDanger {
+  border-color: rgba(255, 96, 96, 0.45);
+  background: rgba(255, 96, 96, 0.12);
+}
+
+.micDanger:hover:not(:disabled) {
+  background: rgba(255, 96, 96, 0.18);
+}
+
+.micConfirm {
+  border-color: rgba(92, 214, 164, 0.45);
+  background: rgba(92, 214, 164, 0.12);
+}
+
+.micConfirm:hover:not(:disabled) {
+  background: rgba(92, 214, 164, 0.18);
 }

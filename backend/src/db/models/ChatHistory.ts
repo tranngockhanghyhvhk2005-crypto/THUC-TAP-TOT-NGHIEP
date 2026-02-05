@@ -13,7 +13,8 @@ const chatHistorySchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
     messages: { type: [messageSchema], required: true, default: [] },
-    title: { type: String, required: false }
+    title: { type: String, required: false },
+    pinned: { type: Boolean, required: true, default: false, index: true }
   },
   { timestamps: true }
 );

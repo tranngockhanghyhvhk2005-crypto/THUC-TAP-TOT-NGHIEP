@@ -50,7 +50,7 @@ export const SearchModal = ({ open, history, onClose, onNewChat, onPick }: Props
   const groups = useMemo(() => {
     const out: Record<string, ChatHistory[]> = {};
     for (const h of filtered) {
-      const label = groupLabel(new Date(h.createdAt));
+      const label = groupLabel(new Date(h.updatedAt || h.createdAt));
       out[label] = out[label] || [];
       out[label].push(h);
     }

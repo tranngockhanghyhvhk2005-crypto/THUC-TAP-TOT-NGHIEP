@@ -2,12 +2,12 @@ import cors from "cors";
 import dotenv from "dotenv";
 import express from "express";
 
-import { authRouter } from "./routes/authRoutes.js";
-import { chatRouter } from "./routes/chatRoutes.js";
-import { historyRouter } from "./routes/historyRoutes.js";
 import { connectMongo } from "./db/mongo.js";
 import { errorMiddleware } from "./middlewares/errorMiddleware.js";
 import { notFoundMiddleware } from "./middlewares/notFoundMiddleware.js";
+import { authRouter } from "./routes/authRoutes.js";
+import { chatRouter } from "./routes/chatRoutes.js";
+import { historyRouter } from "./routes/historyRoutes.js";
 
 dotenv.config();
 

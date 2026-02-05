@@ -13,7 +13,10 @@ type Props = {
 export const UserMenu = ({ open, user, onClose, onLogout }: Props) => {
   const safeEmail = user?.email || '';
   const firstLetter = safeEmail.slice(0, 1).toUpperCase() || 'U';
-  const username = safeEmail.split('@')[0] || 'User';
+  const username =
+    [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim() ||
+    safeEmail.split('@')[0] ||
+    'User';
 
   useEffect(() => {
     if (!open) return;

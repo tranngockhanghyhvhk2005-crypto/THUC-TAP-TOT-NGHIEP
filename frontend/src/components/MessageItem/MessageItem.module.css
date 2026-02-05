@@ -35,8 +35,8 @@
 }
 
 .avatar {
-  width: 32px;
-  height: 32px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -54,6 +54,20 @@
 
 .messageWrapper.assistant .avatar {
   background-color: var(--bg-card);
+}
+
+.userInitial {
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 16px;
+  line-height: 1;
+  user-select: none;
+}
+
+.avatarImage {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
 }
 
 .content {
@@ -94,4 +108,25 @@
 
 .messageWrapper.user .timestamp {
   text-align: right;
+}
+
+.link {
+  color: var(--color-primary);
+  text-decoration: underline;
+  cursor: pointer;
+  word-break: break-all;
+  transition: opacity 0.2s ease;
+}
+
+.link:hover {
+  opacity: 0.8;
+}
+
+.messageWrapper.user .link {
+  color: rgba(255, 255, 255, 0.9);
+  text-decoration: underline;
+}
+
+.messageWrapper.user .link:hover {
+  opacity: 0.7;
 }

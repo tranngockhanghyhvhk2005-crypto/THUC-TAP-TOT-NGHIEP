@@ -47,6 +47,8 @@ type LoginFieldsProps = {
 };
 
 type RegisterFieldsProps = {
+  firstName: string;
+  lastName: string;
   email: string;
   password: string;
   confirmPassword: string;
@@ -56,6 +58,8 @@ type RegisterFieldsProps = {
   showConfirm: boolean;
   onTogglePassword: () => void;
   onToggleConfirm: () => void;
+  onFirstNameChange: (value: string) => void;
+  onLastNameChange: (value: string) => void;
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onConfirmPasswordChange: (value: string) => void;
@@ -186,6 +190,8 @@ const LoginFields = ({
 );
 
 const RegisterFields = ({
+  firstName,
+  lastName,
   email,
   password,
   confirmPassword,
@@ -195,12 +201,33 @@ const RegisterFields = ({
   showConfirm,
   onTogglePassword,
   onToggleConfirm,
+  onFirstNameChange,
+  onLastNameChange,
   onEmailChange,
   onPasswordChange,
   onConfirmPasswordChange,
   onSubmit
 }: RegisterFieldsProps) => (
   <form onSubmit={onSubmit} className={styles.form}>
+    <div className={styles.row}>
+      <TextField
+        id="firstName"
+        label="Họ"
+        value={firstName}
+        onChange={onFirstNameChange}
+        placeholder="Nguyễn"
+        autoComplete="given-name"
+      />
+      <TextField
+        id="lastName"
+        label="Tên"
+        value={lastName}
+        onChange={onLastNameChange}
+        placeholder="Văn A"
+        autoComplete="family-name"
+      />
+    </div>
+
     <TextField
       id="emailR"
       label="Email"
@@ -286,6 +313,8 @@ export const LoginForm = () => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [otp, setOtp] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [forgotLoading, setForgotLoading] = useState(false);
@@ -309,6 +338,8 @@ export const LoginForm = () => {
     setOtp('');
     setPassword('');
     setConfirmPassword('');
+    setFirstName('');
+    setLastName('');
   };
 
   const resetForgotState = () => {
@@ -442,7 +473,7 @@ export const LoginForm = () => {
     try {
       const out = await api.post<{ token?: string; message?: string }>(
         '/auth/register/confirm',
-        { email, password, otp }
+        { email, password, otp, firstName, lastName }
       );
       if (!out.token) {
         setError(out.message || 'OTP không đúng hoặc đã hết hạn.');
@@ -491,19 +522,19 @@ export const LoginForm = () => {
                   autoComplete="email"
                 />
                 <div className={styles.modalActions}>
-                  <button
-                    type="button"
+          <button
+            type="button"
                     className={styles.secondaryBtn}
-                    onClick={() => {
+            onClick={() => {
                       setShowForgotModal(false);
                       resetForgotState();
-                    }}
-                  >
+            }}
+          >
                     Đóng
                   </button>
                   <button type="submit" disabled={forgotLoading} className={styles.submitButton}>
                     {forgotLoading ? 'Đang gửi...' : 'Gửi OTP'}
-                  </button>
+          </button>
                 </div>
               </form>
             ) : (
@@ -550,19 +581,19 @@ export const LoginForm = () => {
                   onToggleVisibility={() => setShowConfirmPassword((v) => !v)}
                 />
                 <div className={styles.modalActions}>
-                  <button
-                    type="button"
+          <button
+            type="button"
                     className={styles.secondaryBtn}
-                    onClick={() => {
+            onClick={() => {
                       setShowForgotModal(false);
                       resetForgotState();
-                    }}
-                  >
+            }}
+          >
                     Đóng
                   </button>
                   <button type="submit" disabled={forgotLoading} className={styles.submitButton}>
                     {forgotLoading ? 'Đang đặt lại...' : 'Xác nhận'}
-                  </button>
+          </button>
                 </div>
               </form>
             )}
@@ -611,9 +642,11 @@ export const LoginForm = () => {
             onEmailChange={setEmail}
             onPasswordChange={setPassword}
             onSubmit={handleLogin}
-          />
+            />
         ) : step === 'form' ? (
           <RegisterFields
+            firstName={firstName}
+            lastName={lastName}
             email={email}
             password={password}
             confirmPassword={confirmPassword}
@@ -623,11 +656,13 @@ export const LoginForm = () => {
           showConfirm={showConfirmPassword}
           onTogglePassword={() => setShowRegisterPassword((v) => !v)}
           onToggleConfirm={() => setShowConfirmPassword((v) => !v)}
+            onFirstNameChange={setFirstName}
+            onLastNameChange={setLastName}
             onEmailChange={setEmail}
             onPasswordChange={setPassword}
             onConfirmPasswordChange={setConfirmPassword}
             onSubmit={handleRequestOtp}
-          />
+              />
         ) : (
           <OtpFields
             email={email}
@@ -635,10 +670,10 @@ export const LoginForm = () => {
             loading={loading}
             onOtpChange={setOtp}
             onBack={() => {
-              setStep('form');
-              setOtp('');
-              setError('');
-            }}
+                setStep('form');
+                setOtp('');
+                setError('');
+              }}
             onSubmit={handleConfirmOtp}
           />
         )}

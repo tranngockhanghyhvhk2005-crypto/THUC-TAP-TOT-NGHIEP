@@ -14,6 +14,8 @@ export interface ConfirmRegisterWithOtpInput {
   email: string;
   password: string;
   otp: string;
+  firstName?: string;
+  lastName?: string;
 }
 
 export interface RequestResetOtpInput {
@@ -96,7 +98,9 @@ export const otpService = {
     const user = await UserModel.create({
       email: input.email,
       password: hashed,
-      provider: "email"
+      provider: "email",
+      firstName: input.firstName || "",
+      lastName: input.lastName || ""
     });
 
     // cleanup OTP

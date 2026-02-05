@@ -1,3 +1,67 @@
+# ChatSF – Hướng dẫn cài đặt & chạy
+
+## 1. Yêu cầu
+- Node.js >= 18
+- MongoDB (local hoặc Atlas)
+- (RAG) ChromaDB server
+- (Tùy chọn OCR) Python + pip để cài chromadb server và hỗ trợ tesseract.js tốt hơn
+
+## 2. Thiết lập Backend
+```bash
+cd backend
+npm install
+```
+
+Tạo file `.env` (ví dụ):
+```
+PORT=8080
+MONGO_URI=mongodb://localhost:27017/chatsf
+GEMINI_API_KEY=<YOUR_GEMINI_KEY>
+CHROMA_URL=http://localhost:8000
+CHROMA_TENANT=default_tenant
+CHROMA_DATABASE=default_database
+CHROMA_COLLECTION=chatsf_docs
+ENABLE_OCR=true    # bật OCR ảnh (tùy chọn)
+```
+
+### Chạy ChromaDB (không Docker)
+```bash
+pip install "chromadb[server]"
+python -m chromadb --host 0.0.0.0 --port 8000
+# kiểm tra
+curl http://localhost:8000/api/v2/heartbeat
+```
+
+### Chạy backend
+```bash
+npm run dev
+```
+
+## 3. Thiết lập Frontend
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Mặc định Vite chạy cổng 5173. Nếu cần đổi API base, đặt `VITE_API_BASE_URL` trong `.env` frontend.
+
+## 4. Tính năng chính
+- Đăng ký (OTP), đăng nhập, đăng xuất.
+- Chat một phiên: giữ `historyId`, không tách phiên; tiêu đề đoạn chat khóa theo tin nhắn đầu (chỉ đổi khi rename).
+- Upload & phân tích file: PDF, DOCX, TXT/MD/JSON/XML, CSV/XLS/XLSX (headers + sample), ảnh (OCR nếu bật). Thẻ file hiển thị trên ô nhập, có nút X gỡ từng file, hỗ trợ chọn nhiều lần.
+- Agentic + RAG: detect intent → decide tool (RAG/none) → retrieve (vector) → summarize → generate answer (Gemini). Fallback an toàn nếu vector lỗi.
+- Vector DB: Chroma v2 API (tenant/database) mặc định, adapter thử v2/v1; Pinecone tùy chọn.
+
+## 5. Kiểm thử nhanh
+1) Đăng ký → OTP → vào `/chat` (sidebar hiển thị Họ/Tên + email).
+2) Gửi nhiều tin trong cùng phiên, title không đổi.
+3) Upload 2–3 file (PDF + XLSX + ảnh) → hỏi “Tóm tắt file đính kèm…” → bot dùng nội dung file trả lời (XLSX có headers/sample; ảnh có text nếu OCR bật).
+4) RAG: khi Chroma chạy (heartbeat v2 OK), câu hỏi có tra cứu sẽ kèm ngữ cảnh; nếu Chroma tắt, bot vẫn trả lời (fallback).
+
+## 6. Ghi chú
+- Nếu cổng 8000 bận, đổi `CHROMA_URL` và tham số `--port` khi chạy Chroma.
+- OCR bật qua `ENABLE_OCR=true`; nếu không cần, đặt false để tiết kiệm tài nguyên.
+
 # ChatSF — Full-Stack Agentic AI Chatbot
 
 **ChatSF** là hệ thống chatbot AI đầy đủ tính năng với Agentic AI pipeline, RAG (Retrieval-Augmented Generation), Vector Database, và tích hợp Gemini 2.5 Flash Lite.

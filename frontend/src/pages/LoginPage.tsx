@@ -38,6 +38,13 @@ export const LoginPage = () => {
       {flash && (
         <div className={styles.toastOverlay}>
           <div className={styles.toastCard}>
+            <button
+              className={styles.toastClose}
+              onClick={() => setFlash('')}
+              aria-label="Đóng"
+            >
+              ✕
+            </button>
             <div className={styles.toastTitle}>Thành công</div>
             <div className={styles.toastText}>{flash}</div>
           </div>

@@ -11,10 +11,13 @@ async function request<T>(
 ): Promise<T> {
   const token = getToken();
   const headers: HeadersInit = {
-    'Content-Type': 'application/json',
     ...(init.headers || {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
+  // Chỉ set JSON content-type khi body là string (JSON.stringify)
+  if (!(init.body instanceof FormData)) {
+    (headers as any)['Content-Type'] = 'application/json';
+  }
 
   const resp = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
   const data = (await resp.json().catch(() => ({}))) as unknown;
@@ -47,6 +50,28 @@ export const api = {
       ...init,
       method: 'PUT',
       body: JSON.stringify(body),
+    });
+  },
+
+  patch<T>(path: string, body?: any, init?: RequestInit): Promise<T> {
+    return request<T>(path, {
+      ...init,
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+  },
+
+  postForm<T>(path: string, formData: FormData, init?: RequestInit): Promise<T> {
+    const token = getToken();
+    const headers: HeadersInit = {
+      ...(init?.headers || {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+    return request<T>(path, {
+      ...init,
+      method: 'POST',
+      headers,
+      body: formData,
     });
   },
 

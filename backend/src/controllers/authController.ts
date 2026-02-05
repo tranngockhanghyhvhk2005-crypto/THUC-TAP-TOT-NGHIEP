@@ -8,7 +8,9 @@ import { googleAuthService } from "../services/googleAuthService.js";
 
 const registerSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(6)
+  password: z.string().min(6),
+  firstName: z.string().optional(),
+  lastName: z.string().optional()
 });
 
 const loginSchema = z.object({
@@ -23,7 +25,9 @@ const requestOtpSchema = z.object({
 const confirmOtpSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
-  otp: z.string().min(4).max(8)
+  otp: z.string().min(4).max(8),
+  firstName: z.string().optional(),
+  lastName: z.string().optional()
 });
 
 const resetOtpRequestSchema = z.object({
